@@ -1,0 +1,8 @@
+# CRM DAV
+node_modules/
+.env
+logs/
+*.log
+dist/
+.DS_Store
+Thumbs.db
