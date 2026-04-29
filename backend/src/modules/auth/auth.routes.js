@@ -17,6 +17,9 @@ const {
 // POST /api/v1/auth/login
 router.post('/login', authLimiter, loginRules, validate, ctrl.login);
 
+// POST /api/v1/auth/google
+router.post('/google', authLimiter, ctrl.googleLogin);
+
 // POST /api/v1/auth/refresh
 router.post('/refresh', ctrl.refresh);
 

@@ -12,6 +12,7 @@ const env              = require('../../config/env');
 const logger           = require('../../config/logger');
 const { createError }  = require('../../middleware/errorHandler');
 const { ROLES }        = require('../../shared/constants');
+const GoogleAuthService = require('./googleAuth.service');
 
 // ─── Helpers JWT ─────────────────────────────────────────────────────────────
 const signAccessToken = (payload) =>
@@ -87,6 +88,63 @@ const AuthService = {
         companyId:   user.companyId,
         companySlug: user.companySlug,
         alianzaId:   user.alianzaId,
+        avatarUrl:   user.avatarUrl,
+      },
+    };
+  },
+
+  /**
+   * Google Login: verifica token y emite sesión.
+   */
+  async googleLogin(token, res) {
+    const googlePayload = await GoogleAuthService.verifyGoogleToken(token);
+    const { email, name, picture } = googlePayload;
+
+    // Buscar usuario por email
+    const user = await User.findOne({ email });
+
+    if (!user) {
+      // En este sistema corporativo, el usuario debe estar pre-registrado
+      throw createError('No tienes acceso a la plataforma. Contacta a tu administrador.', 401);
+    }
+
+    if (user.status !== 'ACTIVE') {
+      throw createError('Tu cuenta está inactiva.', 403);
+    }
+
+    // Actualizar datos si es necesario (ej: avatar)
+    user.lastLoginAt = new Date();
+    if (!user.avatarUrl) user.avatarUrl = picture;
+    await user.save();
+
+    // Generar tokens
+    const tokenPayload = {
+      id:          user._id,
+      email:       user.email,
+      role:        user.role,
+      companyId:   user.companyId,
+      companySlug: user.companySlug,
+    };
+
+    const accessToken  = signAccessToken(tokenPayload);
+    const refreshToken = signRefreshToken({ id: user._id });
+
+    // Guardar refresh token rotado
+    user.refreshToken = crypto.createHash('sha256').update(refreshToken).digest('hex');
+    await user.save();
+
+    res.cookie('refreshToken', refreshToken, COOKIE_OPTIONS);
+
+    return {
+      accessToken,
+      user: {
+        id:          user._id,
+        nombre:      user.nombre,
+        apellidos:   user.apellidos,
+        email:       user.email,
+        role:        user.role,
+        companyId:   user.companyId,
+        companySlug: user.companySlug,
         avatarUrl:   user.avatarUrl,
       },
     };

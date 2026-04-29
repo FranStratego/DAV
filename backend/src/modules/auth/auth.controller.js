@@ -16,6 +16,14 @@ const AuthController = {
     } catch (err) { next(err); }
   },
 
+  async googleLogin(req, res, next) {
+    try {
+      const { credential } = req.body;
+      const result = await AuthService.googleLogin(credential, res);
+      return success(res, result, 'Sesión iniciada con Google.');
+    } catch (err) { next(err); }
+  },
+
   async refresh(req, res, next) {
     try {
       const refreshToken = req.cookies?.refreshToken;

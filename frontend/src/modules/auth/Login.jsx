@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Eye, EyeOff, Mail, Lock, Zap } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
@@ -11,6 +11,7 @@ import styles from './Login.module.css'
 const Login = () => {
   const navigate  = useNavigate()
   const setAuth   = useAuthStore((s) => s.setAuth)
+  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
 
   const [form,     setForm]     = useState({ email: '', password: '' })
   const [showPass, setShowPass] = useState(false)
@@ -35,6 +36,36 @@ const Login = () => {
       setLoading(false)
     }
   }
+
+  const handleGoogleLogin = async (response) => {
+    setLoading(true)
+    setError('')
+    try {
+      const { data } = await authService.loginGoogle(response.credential)
+      setAuth({ user: data.data.user, accessToken: data.data.accessToken })
+      navigate('/dashboard')
+    } catch (err) {
+      setError(extractAxiosError(err))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    /* global google */
+    if (window.google && googleClientId) {
+      google.accounts.id.initialize({
+        client_id: googleClientId,
+        callback: handleGoogleLogin,
+      })
+      google.accounts.id.renderButton(
+        document.getElementById('google-btn'),
+        { theme: 'outline', size: 'large', width: '100%' }
+      )
+      // Opcional: One Tap
+      // google.accounts.id.prompt()
+    }
+  }, [googleClientId])
 
   return (
     <div className={styles.page}>
@@ -105,6 +136,10 @@ const Login = () => {
             Entrar al sistema
           </Button>
         </form>
+
+        <div className={styles.dividerText}>o continuar con</div>
+
+        <div id="google-btn" className={styles.googleContainer}></div>
 
         <p className={styles.footer}>
           ¿Problemas para acceder?{' '}
